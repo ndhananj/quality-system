@@ -3,21 +3,70 @@ set -uo pipefail
 export PATH="$HOME/.local/bin:$HOME/.local/npm/bin:$HOME/go/bin:$PATH"
 mkdir -p "$HOME/.local/bin" "$HOME/.local/npm/bin" "$HOME/.local/share"
 say() { echo "tools: $*"; }
-if command -v apt-get >/dev/null 2>&1; then
+FAILED_PACKAGE_GROUPS=()
+CORE_PACKAGE_FAILURE=0
+
+install_apt_group() {
+  local name=$1 requirement=$2
+  shift 2
+  if ! "${APT[@]}" install -y "$@"; then
+    FAILED_PACKAGE_GROUPS+=("$name")
+    [[ $requirement == core ]] && CORE_PACKAGE_FAILURE=1
+    say "$name packages unavailable: $*"
+  fi
+}
+
+docker_compose_available() {
+  command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1
+}
+
+install_system_packages() {
+  if ! command -v apt-get >/dev/null 2>&1; then
+    say "apt unavailable; system packages were not installed"
+    return
+  fi
+
   APT=(apt-get)
   [[ $EUID -ne 0 ]] && APT=(sudo apt-get)
-  if "${APT[@]}" update; then
-    packages=(git make curl wget unzip jq ca-certificates gnupg python3 python3-pip python3-venv pipx nodejs npm openjdk-17-jre maven golang-go docker.io clang clang-tidy cppcheck cloc shellcheck ripgrep graphviz z3)
-    "${APT[@]}" install -y "${packages[@]}" || say "some optional apt packages were unavailable"
-    "${APT[@]}" install -y docker-compose-plugin || say "docker compose plugin unavailable"
-    "${APT[@]}" install -y frama-c || say "Frama-C unavailable; install via opam if needed"
-  else
+  if ! "${APT[@]}" update; then
     say "apt update failed; continuing with existing tools"
+    return
   fi
-else
-  say "apt unavailable; system packages were not installed"
+
+  install_apt_group core core \
+    git make curl wget unzip jq ca-certificates gnupg \
+    python3 python3-pip python3-venv pipx
+  install_apt_group language-runtimes optional nodejs npm openjdk-17-jre maven golang-go
+  install_apt_group native-analysis optional \
+    clang clang-tidy cppcheck cloc shellcheck ripgrep graphviz z3
+
+  if command -v docker >/dev/null 2>&1; then
+    say "Docker already available; preserving the installed runtime"
+  else
+    install_apt_group docker-runtime optional docker.io
+  fi
+
+  if docker_compose_available; then
+    say "Docker Compose already available"
+  else
+    install_apt_group docker-compose optional docker-compose-plugin
+  fi
+
+  install_apt_group frama-c optional frama-c
+}
+
+install_system_packages
+if [[ ${QUALITY_INSTALL_SYSTEM_PACKAGES_ONLY:-0} == 1 ]]; then
+  printf 'core_failure=%s\n' "$CORE_PACKAGE_FAILURE"
+  printf 'failed=%s\n' "${FAILED_PACKAGE_GROUPS[*]}"
+  return 0 2>/dev/null || exit 0
 fi
 for core in git make python3 curl; do command -v "$core" >/dev/null || { echo "Missing core tool: $core"; exit 1; }; done
+if (( CORE_PACKAGE_FAILURE )); then
+  say "required package group failed: core"
+  say "all failed package groups: ${FAILED_PACKAGE_GROUPS[*]}"
+  exit 1
+fi
 if ! command -v uv >/dev/null; then
   say "installing uv"
   curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1 || pipx install uv || true
@@ -65,4 +114,8 @@ if getent group docker >/dev/null 2>&1 && command -v docker >/dev/null; then
   elif command -v sudo >/dev/null; then sudo usermod -aG docker "$USER" || true; fi
   say "Docker group changes may require logout/login"
 fi
-say "complete"
+if ((${#FAILED_PACKAGE_GROUPS[@]})); then
+  say "completed with failed optional package groups: ${FAILED_PACKAGE_GROUPS[*]}"
+else
+  say "complete"
+fi

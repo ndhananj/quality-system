@@ -1,0 +1,42 @@
+cyclomatic_complexity:
+  excellent_max_per_function: 10
+  fail_new_code_over: 15
+cognitive_complexity:
+  excellent_max_per_function: 15
+  fail_new_code_over: 20
+duplication:
+  excellent_max_percent: 3
+  fail_new_code_percent_over: 5
+maintainability:
+  radon_min_grade: B
+  fail_grade_below: C
+halstead:
+  track: true
+  fail_extreme_outliers_only: true
+coupling:
+  max_import_cycles: 0
+  fail_on_new_cycles: true
+  fail_on_forbidden_dependencies: true
+cohesion:
+  track_class_cohesion: true
+  fail_extreme_outliers_only: true
+loc:
+  max_function_lines: 100
+  max_file_lines_soft: 500
+  max_file_lines_fail_new_code: 1000
+  treat_loc_as_cost_not_productivity: true
+tests:
+  require_pytest_if_tests_exist: true
+  fail_on_test_failure: true
+typing:
+  python_require_mypy_if_configured: true
+secrets:
+  fail_verified_live_secrets: true
+  fail_new_secret_findings: true
+  scan_git_history: true
+hardcoding:
+  fail_new_unapproved_literals: true
+  allowlist_requires_reason_owner_expiration_scope: true
+formal_verification:
+  opt_in_only: true
+  fail_if_configured_target_fails: true

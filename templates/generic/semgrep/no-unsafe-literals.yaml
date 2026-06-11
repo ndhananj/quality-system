@@ -1,0 +1,7 @@
+rules:
+  - id: long-opaque-literal
+    message: Long opaque literal requires an approved allowlist entry.
+    severity: WARNING
+    languages: [generic]
+    paths: {exclude: [tests, test, fixtures, vendor, node_modules, "*.lock"]}
+    pattern-regex: '["''][A-Za-z0-9+/=_-]{40,}["'']'

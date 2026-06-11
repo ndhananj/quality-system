@@ -1,0 +1,2 @@
+allowed_literals: []
+# Each entry requires: value or pattern, reason, owner, expiration, and scope.

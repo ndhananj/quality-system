@@ -1,0 +1,4 @@
+Checks: 'bugprone-*,readability-*,readability-function-cognitive-complexity'
+WarningsAsErrors: ''
+CheckOptions:
+  readability-function-cognitive-complexity.Threshold: '15'

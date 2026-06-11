@@ -1,0 +1,4 @@
+sonar.projectKey=replace-me
+sonar.sources=.
+sonar.host.url=http://localhost:9000
+# Set SONAR_TOKEN in the environment; never store it here.

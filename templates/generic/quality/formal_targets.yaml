@@ -1,0 +1,8 @@
+targets: []
+# - name: protocol
+#   type: dafny
+#   command: dafny verify formal/protocol.dfy
+# - name: state-machine
+#   type: tla
+#   command: java -jar ~/.local/share/tla2tools.jar formal/Spec.tla
+# Types also supported: alloy, frama-c, z3.

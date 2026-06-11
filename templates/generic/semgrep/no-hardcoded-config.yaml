@@ -1,0 +1,24 @@
+rules:
+  - id: absolute-user-path
+    message: Absolute user path is not portable.
+    severity: ERROR
+    languages: [generic]
+    pattern-regex: '/home/[A-Za-z0-9._-]+/'
+  - id: localhost-application-url
+    message: Move localhost URLs to runtime configuration.
+    severity: ERROR
+    languages: [generic]
+    paths: {exclude: [tests, test, fixtures, "*.example"]}
+    pattern-regex: 'https?://(localhost|127\.0\.0\.1)(:[0-9]+)?'
+  - id: database-url
+    message: Database URLs belong in runtime configuration.
+    severity: ERROR
+    languages: [generic]
+    paths: {exclude: [tests, test, fixtures, "*.example"]}
+    pattern-regex: '(postgres|mysql|mongodb)(ql)?://[^[:space:]]+'
+  - id: cloud-project-id
+    message: Cloud project IDs belong in configuration.
+    severity: WARNING
+    languages: [generic]
+    paths: {exclude: ["*.example", templates, docs]}
+    pattern-regex: '(?i)(project[_-]?id|gcp[_-]?project)\s*[:=]\s*["''][a-z][a-z0-9-]{5,29}["'']'

@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 100
+[tool.mypy]
+warn_unused_ignores = true
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*"]

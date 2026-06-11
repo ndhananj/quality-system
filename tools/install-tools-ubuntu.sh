@@ -20,6 +20,38 @@ docker_compose_available() {
   command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1
 }
 
+install_frama_c() {
+  local opam_bin
+
+  command -v frama-c >/dev/null 2>&1 && return
+  if ! command -v opam >/dev/null 2>&1; then
+    say "Frama-C unavailable; install OPAM, then run: opam install --switch=default frama-c"
+    return
+  fi
+
+  say "installing Frama-C through OPAM"
+  if [[ ! -d $HOME/.opam ]] &&
+    ! opam init --disable-sandboxing --yes --no-setup >/dev/null 2>&1; then
+    say "Frama-C unavailable; initialize OPAM and run: opam install --switch=default frama-c"
+    return
+  fi
+  if ! opam switch list --short 2>/dev/null | grep -Fxq default &&
+    ! opam switch create default --yes >/dev/null 2>&1; then
+    say "Frama-C unavailable; create an OPAM default switch and install frama-c"
+    return
+  fi
+  if ! opam install --switch=default --yes frama-c >/dev/null 2>&1; then
+    say "Frama-C unavailable; run: opam install --switch=default frama-c"
+    return
+  fi
+  opam_bin=$(opam var --switch=default bin 2>/dev/null) || {
+    say "Frama-C installed, but its OPAM bin directory could not be found"
+    return
+  }
+  ln -sf "$opam_bin/frama-c" "$HOME/.local/bin/frama-c" ||
+    say "Frama-C installed; add $opam_bin to PATH"
+}
+
 install_system_packages() {
   if ! command -v apt-get >/dev/null 2>&1; then
     say "apt unavailable; system packages were not installed"
@@ -39,6 +71,8 @@ install_system_packages() {
   install_apt_group language-runtimes optional nodejs npm openjdk-17-jre maven golang-go
   install_apt_group native-analysis optional \
     clang clang-tidy cppcheck cloc shellcheck ripgrep graphviz z3
+  install_apt_group formal-analysis-build optional \
+    opam build-essential m4 pkg-config libgmp-dev bubblewrap
 
   if command -v docker >/dev/null 2>&1; then
     say "Docker already available; preserving the installed runtime"
@@ -52,7 +86,6 @@ install_system_packages() {
     install_apt_group docker-compose optional docker-compose-plugin
   fi
 
-  install_apt_group frama-c optional frama-c
 }
 
 install_system_packages
@@ -67,6 +100,7 @@ if (( CORE_PACKAGE_FAILURE )); then
   say "all failed package groups: ${FAILED_PACKAGE_GROUPS[*]}"
   exit 1
 fi
+install_frama_c
 if ! command -v uv >/dev/null; then
   say "installing uv"
   curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1 || pipx install uv || true

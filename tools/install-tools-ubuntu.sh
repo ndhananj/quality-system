@@ -21,35 +21,53 @@ docker_compose_available() {
 }
 
 install_frama_c() {
-  local opam_bin
+  local opam_command opam_switch_bin
+  local opam_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
   command -v frama-c >/dev/null 2>&1 && return
   if ! command -v opam >/dev/null 2>&1; then
-    say "Frama-C unavailable; install OPAM, then run: opam install --switch=default frama-c"
-    return
+    say "Frama-C installation failed: OPAM is unavailable"
+    return 1
   fi
+  opam_command=$(command -v opam)
 
   say "installing Frama-C through OPAM"
   if [[ ! -d $HOME/.opam ]] &&
-    ! opam init --disable-sandboxing --yes --no-setup >/dev/null 2>&1; then
-    say "Frama-C unavailable; initialize OPAM and run: opam install --switch=default frama-c"
-    return
+    ! env PATH="$opam_path" "$opam_command" init --disable-sandboxing --yes --no-setup; then
+    say "Frama-C installation failed: OPAM initialization failed"
+    return 1
   fi
-  if ! opam switch list --short 2>/dev/null | grep -Fxq default &&
-    ! opam switch create default --yes >/dev/null 2>&1; then
-    say "Frama-C unavailable; create an OPAM default switch and install frama-c"
-    return
+  say "updating OPAM repositories"
+  if ! env PATH="$opam_path" "$opam_command" update --yes; then
+    say "Frama-C installation failed: OPAM repository update failed"
+    return 1
   fi
-  if ! opam install --switch=default --yes frama-c >/dev/null 2>&1; then
-    say "Frama-C unavailable; run: opam install --switch=default frama-c"
-    return
+  if ! env PATH="$opam_path" "$opam_command" switch list --short | grep -Fxq default &&
+    ! env PATH="$opam_path" "$opam_command" switch create default --yes; then
+    say "Frama-C installation failed: could not create the default OPAM switch"
+    return 1
   fi
-  opam_bin=$(opam var --switch=default bin 2>/dev/null) || {
-    say "Frama-C installed, but its OPAM bin directory could not be found"
-    return
+  say "installing the Frama-C OPAM package"
+  if ! env PATH="$opam_path" "$opam_command" install --switch=default --yes frama-c; then
+    say "Frama-C installation failed: OPAM could not install frama-c"
+    return 1
+  fi
+  opam_switch_bin=$(env PATH="$opam_path" "$opam_command" var --switch=default bin) || {
+    say "Frama-C installation failed: OPAM switch bin directory is unavailable"
+    return 1
   }
-  ln -sf "$opam_bin/frama-c" "$HOME/.local/bin/frama-c" ||
-    say "Frama-C installed; add $opam_bin to PATH"
+  if [[ ! -x $opam_switch_bin/frama-c ]]; then
+    say "Frama-C installation failed: $opam_switch_bin/frama-c is missing or not executable"
+    return 1
+  fi
+  if ! "$opam_switch_bin/frama-c" -version; then
+    say "Frama-C installation failed: installed binary did not pass 'frama-c -version'"
+    return 1
+  fi
+  if ! ln -sf "$opam_switch_bin/frama-c" "$HOME/.local/bin/frama-c"; then
+    say "Frama-C installation failed: could not link $HOME/.local/bin/frama-c"
+    return 1
+  fi
 }
 
 install_system_packages() {
@@ -72,7 +90,8 @@ install_system_packages() {
   install_apt_group native-analysis optional \
     clang clang-tidy cppcheck cloc shellcheck ripgrep graphviz z3
   install_apt_group formal-analysis-build optional \
-    opam build-essential m4 pkg-config libgmp-dev bubblewrap
+    opam build-essential m4 pkg-config libgmp-dev bubblewrap \
+    libgtk-3-dev libgtksourceview-3.0-dev
 
   if command -v docker >/dev/null 2>&1; then
     say "Docker already available; preserving the installed runtime"
@@ -100,7 +119,7 @@ if (( CORE_PACKAGE_FAILURE )); then
   say "all failed package groups: ${FAILED_PACKAGE_GROUPS[*]}"
   exit 1
 fi
-install_frama_c
+install_frama_c || exit 1
 if ! command -v uv >/dev/null; then
   say "installing uv"
   curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1 || pipx install uv || true
